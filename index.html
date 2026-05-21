@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda Motorista Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; font-family: sans-serif; overflow-x: hidden; }
+        .dia-col { min-height: 80px; }
+        .tarefa-item { 
+            font-size: 0.85rem; line-height: 1.2; margin-bottom: 8px; 
+            padding: 10px; border-radius: 8px; background: #1e293b;
+            cursor: pointer; transition: all 0.2s; border-left: 5px solid #facc15;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .tarefa-item:active { transform: scale(0.95); }
+        .concluida { border-left-color: #22c55e !important; opacity: 0.5; text-decoration: line-through; }
+        .cancelada { border-left-color: #ef4444 !important; opacity: 0.5; font-style: italic; }
+        .oculto { display: none !important; }
+        .ouvindo { animation: pulse 1.5s infinite; background-color: #ef4444 !important; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        input { color-scheme: dark; }
+    </style>
+</head>
+<body class="p-4 pb-48">
+
+    <header class="mb-6 flex justify-between items-start">
+        <div>
+            <h1 class="text-2xl font-bold border-l-4 border-yellow-400 pl-3">Minha Agenda</h1>
+            <p id="label-hoje" class="text-slate-400 text-[10px] mt-1 italic">Carregando dia atual...</p>
+        </div>
+        <div class="flex flex-col gap-2">
+            <button onclick="abrirMenuWhats()" class="text-[10px] bg-green-600/20 text-green-400 px-3 py-1.5 rounded border border-green-600 font-bold uppercase tracking-wider shadow-md active:scale-95 transition-all">Enviar Escala</button>
+            <button onclick="limparTudo()" class="text-[9px] bg-red-900/20 text-red-400 px-2 py-1 rounded border border-red-900/50">Limpar Tudo</button>
+        </div>
+    </header>
+
+    <section class="mb-8">
+        <h2 class="text-xs uppercase text-slate-500 font-bold mb-2 tracking-wider">Semana Atual</h2>
+        <div id="grid-semana1" class="grid grid-cols-6 gap-2"></div>
+    </section>
+
+    <div onclick="toggleSemana('semana2', 'icon2')" class="inline-flex items-center bg-yellow-500 text-slate-900 px-4 py-2 rounded-full font-bold text-xs mb-4 cursor-pointer shadow-lg active:scale-95 transition-all">
+        <span id="icon2" class="mr-2">▼</span> <span id="label-prox-semana">VER PRÓXIMA SEMANA</span>
+    </div>
+
+    <section id="semana2" class="oculto mb-10">
+        <div id="grid-semana2" class="grid grid-cols-6 gap-2 text-center text-[10px]"></div>
+    </section>
+
+    <div class="fixed bottom-0 left-0 right-0 p-4 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 z-40">
+        <div class="max-w-2xl mx-auto space-y-3">
+            <div class="flex gap-2">
+                <input type="time" id="input-hora" class="flex-1 bg-slate-800 border border-slate-700 p-2 rounded-xl text-sm">
+                <input type="date" id="input-data" class="flex-1 bg-slate-800 border border-slate-700 p-2 rounded-xl text-sm">
+            </div>
+            <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-2xl border border-slate-600 shadow-xl">
+                <button id="btn-voz" onclick="ouvirVoz()" class="bg-slate-700 p-4 rounded-xl text-white">🎤</button>
+                <input type="text" id="input-texto" placeholder="Buscar quem e onde?" class="bg-transparent flex-1 pl-2 outline-none text-sm">
+                <button onclick="salvarTarefa()" class="bg-yellow-500 p-4 rounded-xl text-slate-900 font-bold">SALVAR</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="fixed inset-0 bg-black/90 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+        <div class="bg-slate-800 w-full max-w-sm rounded-3xl p-6 space-y-4 border border-slate-700 shadow-2xl">
+            <h3 class="text-xl font-bold text-yellow-400">Gerenciar Corrida</h3>
+            <div class="space-y-3">
+                <input type="text" id="edit-texto" class="w-full bg-slate-900 border border-slate-700 p-3 rounded-xl text-white">
+                <div class="grid grid-cols-2 gap-3">
+                    <input type="time" id="edit-hora" class="w-full bg-slate-900 border border-slate-700 p-3 rounded-xl text-sm">
+                    <input type="date" id="edit-data" class="w-full bg-slate-900 border border-slate-700 p-3 rounded-xl text-sm">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+                <button onclick="marcarStatus('concluida')" class="bg-green-600/20 text-green-400 border border-green-600 p-3 rounded-xl font-bold text-[10px]">CONCLUÍDA</button>
+                <button onclick="marcarStatus('cancelada')" class="bg-red-600/20 text-red-400 border border-red-600 p-3 rounded-xl font-bold text-[10px]">CANCELADA</button>
+                <button onclick="excluirTarefa()" class="bg-slate-700 text-slate-400 p-3 rounded-xl font-bold text-[10px] col-span-2">EXCLUIR REGISTRO</button>
+                <button onclick="aplicarEdicaoTotal()" class="bg-yellow-500 p-4 rounded-xl font-bold col-span-2 text-slate-900 mt-2">ATUALIZAR DADOS</button>
+            </div>
+            <button onclick="fecharModal()" class="w-full text-slate-500 text-xs py-2">Voltar sem salvar</button>
+        </div>
+    </div>
+
+    <div id="modal-whats" class="fixed inset-0 bg-black/90 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+        <div class="bg-slate-800 w-full max-w-sm rounded-3xl p-6 space-y-4 border border-slate-700 shadow-2xl">
+            <h3 class="text-xl font-bold text-green-400">Compartilhar no WhatsApp</h3>
+            <p class="text-slate-400 text-xs">Escolha qual período da escala você deseja enviar:</p>
+            <div class="flex flex-col gap-2 pt-2">
+                <button onclick="processarEnvio('atual')" class="bg-slate-700 hover:bg-slate-600 text-left p-3 rounded-xl font-bold text-sm flex justify-between">
+                    <span>Semana Atual</span> <span>➔</span>
+                </button>
+                <button onclick="processarEnvio('proxima')" class="bg-slate-700 hover:bg-slate-600 text-left p-3 rounded-xl font-bold text-sm flex justify-between">
+                    <span>Próxima Semana</span> <span>➔</span>
+                </button>
+                <button onclick="processarEnvio('ambas')" class="bg-yellow-500 text-slate-900 text-left p-3 rounded-xl font-bold text-sm flex justify-between">
+                    <span>Mandar as Duas Juntas</span> <span>➔</span>
+                </button>
+                <button onclick="fecharMenuWhats()" class="text-slate-500 text-xs py-2 mt-2">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Carrega as tarefas salvas na memória interna do celular
+        let tarefas = JSON.parse(localStorage.getItem('agenda_motorista_v2')) || [];
+        let idEditando = null;
+        let diasSemanaAtual = [];
+        let diasSemanaProx = [];
+        
+        const nomesPorExtenso = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+        window.onload = function() {
+            gerarCalendarioDinamico();
+            renderizarTudo();
+        };
+
+        function formatarDataISO(dataObj) {
+            const ano = dataObj.getFullYear();
+            const mes = String(dataObj.getMonth() + 1).padStart(2, '0');
+            const dia = String(dataObj.getDate()).padStart(2, '0');
+            return `${ano}-${mes}-${dia}`;
+        }
+
+        function gerarCalendarioDinamico() {
+            const hoje = new Date();
+            document.getElementById('input-data').value = formatarDataISO(hoje);
+            document.getElementById('label-hoje').innerText = `Hoje: ${hoje.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+
+            const diaDaSemana = hoje.getDay();
+            const distanciaParaSegunda = diaDaSemana === 0 ? -6 : 1 - diaDaSemana;
+            
+            const segundaAtual = new Date(hoje);
+            segundaAtual.setDate(hoje.getDate() + distanciaParaSegunda);
+
+            const nomesDiasCurtos = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+
+            // Semana Atual
+            const gridSemana1 = document.getElementById('grid-semana1');
+            gridSemana1.innerHTML = '';
+            diasSemanaAtual = [];
+            
+            let dataCursor = new Date(segundaAtual);
+            for (let i = 0; i < 6; i++) {
+                const isoData = formatarDataISO(dataCursor);
+                diasSemanaAtual.push({ iso: isoData, legivel: `${nomesPorExtenso[i]} ${String(dataCursor.getDate()).padStart(2, '0')}/${String(dataCursor.getMonth() + 1).padStart(2, '0')}` });
+                const ehHoje = isoData === formatarDataISO(hoje);
+                
+                const classeEstilo = ehHoje 
+                    ? "bg-yellow-500 p-2 rounded text-center text-[10px] font-bold text-slate-900 shadow-lg border border-yellow-400" 
+                    : "bg-slate-800/30 p-2 rounded border border-slate-800 text-center text-[10px] text-slate-400";
+
+                gridSemana1.innerHTML += `
+                    <div class="${classeEstilo}">
+                        ${nomesDiasCurtos[i]} ${dataCursor.getDate()}
+                        <div id="tasks-${isoData}" class="dia-col mt-2 text-left text-white"></div>
+                    </div>`;
+                dataCursor.setDate(dataCursor.getDate() + 1);
+            }
+
+            // Próxima Semana
+            const segundaProx = new Date(segundaAtual);
+            segundaProx.setDate(segundaAtual.getDate() + 7);
+            
+            const sabadoProx = new Date(segundaProx);
+            sabadoProx.setDate(segundaProx.getDate() + 5);
+
+            document.getElementById('label-prox-semana').innerText = `SEMANA DE ${segundaProx.getDate()} A ${sabadoProx.getDate()}`;
+
+            const gridSemana2 = document.getElementById('grid-semana2');
+            gridSemana2.innerHTML = '';
+            diasSemanaProx = [];
+            
+            dataCursor = new Date(segundaProx);
+            for (let i = 0; i < 6; i++) {
+                const isoData = formatarDataISO(dataCursor);
+                diasSemanaProx.push({ iso: isoData, legivel: `${nomesPorExtenso[i]} ${String(dataCursor.getDate()).padStart(2, '0')}/${String(dataCursor.getMonth() + 1).padStart(2, '0')}` });
+                gridSemana2.innerHTML += `
+                    <div class="bg-slate-800/30 p-2 rounded border border-slate-800 text-center text-[10px] text-slate-400">
+                        ${nomesDiasCurtos[i]} ${dataCursor.getDate()}
+                        <div id="tasks-${isoData}" class="dia-col mt-2 text-left text-white"></div>
+                    </div>`;
+                dataCursor.setDate(dataCursor.getDate() + 1);
+            }
+        }
+
+        function salvarTarefa() {
+            const texto = document.getElementById('input-texto').value;
+            const hora = document.getElementById('input-hora').value;
+            const data = document.getElementById('input-data').value;
+
+            if (texto && data) {
+                tarefas.push({ id: Date.now(), texto, hora, data, status: 'pendente' });
+                atualizarStorage();
+                document.getElementById('input-texto').value = "";
+            }
+        }
+
+        function atualizarStorage() {
+            localStorage.setItem('agenda_motorista_v2', JSON.stringify(tarefas));
+            renderizarTudo();
+        }
+
+        function renderizarTudo() {
+            document.querySelectorAll('.dia-col').forEach(c => c.innerHTML = "");
+            tarefas.sort((a, b) => a.hora.localeCompare(b.hora)).forEach(t => {
+                const container = document.getElementById("tasks-" + t.data);
+                if (container) {
+                    const div = document.createElement('div');
+                    div.className = `tarefa-item ${t.status === 'concluida' ? 'concluida' : t.status === 'cancelada' ? 'cancelada' : ''}`;
+                    div.onclick = (e) => { e.stopPropagation(); abrirGerenciador(t.id); };
+                    div.innerHTML = `<span class="txt font-bold text-white">${t.texto}</span> <span class="text-slate-400 block text-[10px] mt-1">${t.hora}h</span>`;
+                    container.appendChild(div);
+                }
+            });
+        }
+
+        function abrirGerenciador(id) {
+            idEditando = id;
+            const t = tarefas.find(x => x.id === id);
+            document.getElementById('edit-texto').value = t.texto;
+            document.getElementById('edit-hora').value = t.hora;
+            document.getElementById('edit-data').value = t.data;
+            document.getElementById('modal').classList.replace('hidden', 'flex');
+        }
+
+        function aplicarEdicaoTotal() {
+            const t = tarefas.find(x => x.id === idEditando);
+            t.texto = document.getElementById('edit-texto').value;
+            t.hora = document.getElementById('edit-hora').value;
+            t.data = document.getElementById('edit-data').value;
+            atualizarStorage();
+            fecharModal();
+        }
+
+        function marcarStatus(status) {
+            const t = tarefas.find(x => x.id === idEditando);
+            t.status = status;
+            atualizarStorage();
+            fecharModal();
+        }
+
+        function excluirTarefa() {
+            if(confirm("Excluir esta corrida permanentemente?")) {
+                tarefas = tarefas.filter(x => x.id !== idEditando);
+                atualizarStorage();
+                fecharModal();
+            }
+        }
+
+        function fecharModal() { document.getElementById('modal').classList.replace('flex', 'hidden'); }
+        function toggleSemana(id, iconId) { const sec = document.getElementById(id); const icon = document.getElementById(iconId); sec.classList.toggle('oculto'); icon.innerText = sec.classList.contains('oculto') ? '▼' : '▲'; }
+        function limparTudo() { if(confirm("Apagar toda a agenda?")) { tarefas = []; atualizarStorage(); } }
+        function abrirMenuWhats() { document.getElementById('modal-whats').classList.replace('hidden', 'flex'); }
+        function fecharMenuWhats() { document.getElementById('modal-whats').classList.replace('flex', 'hidden'); }
+
+        function processarEnvio(opcao) {
+            let msg = "*📅 ESCALA DE CORRIDAS*\n";
+
+            if (opcao === 'atual' || opcao === 'ambas') {
+                if(opcao === 'ambas') msg += "\n*============ SEMANA ATUAL ============*\n";
+                msg += construirBlocoSemana(diasSemanaAtual);
+            }
+
+            if (opcao === 'proxima' || opcao === 'ambas') {
+                if(opcao === 'ambas') msg += "\n\n*============ PRÓXIMA SEMANA ============*\n";
+                msg += construirBlocoSemana(diasSemanaProx);
+            }
+
+            fecharMenuWhats();
+            window.open("https://wa.me/?text=" + encodeURIComponent(msg), '_blank');
+        }
+
+        function construirBlocoSemana(listaDias) {
+            let blocoTexto = "";
+
+            listaDias.forEach(diaObj => {
+                blocoTexto += `\n*• ${diaObj.legivel}*\n`;
+                
+                const tarefasDoDia = tarefas
+                    .filter(t => t.data === diaObj.iso)
+                    .sort((a, b) => a.hora.localeCompare(b.hora));
+
+                if (tarefasDoDia.length === 0) {
+                    blocoTexto += `_ (Nenhuma corrida agendada)_\n`;
+                } else {
+                    tarefasDoDia.forEach(t => {
+                        let icone = '🚖';
+                        let textoTarefa = `${t.hora}h: ${t.texto}`;
+
+                        if (t.status === 'concluida') {
+                            icone = '✅';
+                            textoTarefa = `_${textoTarefa} (Concluída)_`;
+                        } else if (t.status === 'cancelada') {
+                            icone = '❌';
+                            textoTarefa = `~_${textoTarefa} (Cancelada)_~`;
+                        }
+
+                        blocoTexto += `${icone} ${textoTarefa}\n`;
+                    });
+                }
+            });
+
+            return blocoTexto;
+        }
+
+        // VOZ
+        const btnVoz = document.getElementById('btn-voz');
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (Recognition) {
+            const rec = new Recognition();
+            rec.lang = 'pt-BR';
+            rec.onstart = () => btnVoz.classList.add('ouvindo');
+            rec.onend = () => btnVoz.classList.remove('ouvindo');
+            rec.onresult = (e) => { document.getElementById('input-texto').value = e.results[0][0].transcript; };
+            function ouvirVoz() { rec.start(); }
+        }
+    </script>
+</body>
+</html>
